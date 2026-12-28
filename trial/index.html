@@ -33,6 +33,7 @@ body.touch #touch{display:block}
 .krow.on{border-color:#9fe8ff;background:rgba(120,220,255,.18)}
 .krow b{color:#9fe8ff;min-width:60px;text-align:right}
 #menu .help i{font-style:normal;color:#ff7a8a}
+@media (max-height:460px),(max-width:460px){#menu.t{padding-top:6px;padding-bottom:6px;gap:7px;box-sizing:border-box}#menu.t h1{font-size:30px;margin:0;line-height:1.15}#menu.t p{margin:0;font-size:11px}#menu.t button{padding:7px 22px;font-size:14px;margin:0}#menu.t .help{font-size:10.5px;line-height:1.5;max-width:56%;margin:0}}
 /* 手機直拿時把整個遊戲轉 90 度，強制橫向（2026-10-17）；手機鎖定直向也能玩 */
 body.rot #wrap,body.rot #touch,body.rot #menu{inset:auto;top:0;left:0;transform-origin:top left;transform:rotate(90deg) translateY(-100%)}
 </style>
