@@ -401,7 +401,7 @@ function old_drawTiles() {
 }
 function drawStreet() {                             // B2 光柵另一頭：亮著燈的街、布丁招牌
   const F = 15 * TS, x0 = 26 * TS;
-  const g = ctx.createLinearGradient(x0, 0, x0 + 170, 0); g.addColorStop(0, 'rgba(255,190,110,.10)'); g.addColorStop(1, 'rgba(255,190,110,.34)');
+  const g = ctx.createLinearGradient(x0, 0, x0 + 170, 0); g.addColorStop(0, 'rgba(255,190,110,0)'); g.addColorStop(.35, 'rgba(255,190,110,.09)'); g.addColorStop(1, 'rgba(255,190,110,.34)');
   ctx.fillStyle = g; ctx.fillRect(x0, TS, 11 * TS, F - TS);
   ctx.fillStyle = '#2c1f24'; ctx.fillRect(x0 + 34, F - 108, 126, 108);
   ctx.fillStyle = '#c4503f'; for (let i = 0; i < 7; i++) { ctx.fillStyle = i % 2 ? '#f0e2cc' : '#c4503f'; ctx.fillRect(x0 + 34 + i * 18, F - 74, 18, 12); }
@@ -986,15 +986,8 @@ function drawPaintedBG(cx, cy, th) {
   let im = BGIMG[name];
   if (!im) { im = BGIMG[name] = new Image(); im.onerror = () => { im.bad = true; }; im.src = ASSET[`bg/${name}.jpg`] || 'data:,'; }
   if (im.bad || !im.complete || !im.naturalWidth) return false;
-  const h = VH * 1.25, w = h * im.naturalWidth / im.naturalHeight;
-  const span = Math.max(1, (room ? room.H * TS : VH) - VH), y = -(h - VH) * clamp(cy / span, 0, 1);
-  const x0 = -cx * .25;
-  ctx.imageSmoothingEnabled = true;
-  for (let i = Math.floor(-x0 / w); x0 + i * w < VW; i++) {
-    ctx.save();
-    if (i & 1) { ctx.translate(x0 + (i + 1) * w, y); ctx.scale(-1, 1); } else ctx.translate(x0 + i * w, y);
-    ctx.drawImage(im, 0, 0, w + .5, h); ctx.restore();
-  }
+  const z = Math.max(VW / im.naturalWidth, VH / im.naturalHeight), w = im.naturalWidth * z, h = im.naturalHeight * z;
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(im, (VW - w) / 2, (VH - h) / 2, w, h);
   ctx.globalAlpha = .42; ctx.fillStyle = th.top; ctx.fillRect(0, 0, VW, VH);
   for (const a of ash) { a.y -= a.s * .3; if (a.y < -3) { a.y = VH + 3; a.x = rnd(0, VW); } ctx.globalAlpha = .35; ctx.fillStyle = '#c9a8b0'; ctx.fillRect(a.x, a.y, a.s * 1.5, a.s * 1.5); }
   ctx.globalAlpha = 1;
@@ -2965,7 +2958,7 @@ let moneyT = 0;
 // ----- 會重生的殘響（休息後回來）-----
 const enterRoomAt0 = enterRoomAt;
 enterRoomAt = function (id, x, y, quiet) {
-  enterRoomAt0(id, x, y, quiet); const X = SX(); if (!X) return; P.max = maxHp(); P.hp = Math.min(P.hp, P.max); X.seen[id] = 1; TRAIL.length = 0;
+  enterRoomAt0(id, x, y, quiet); const X = SX(); if (!X) return; P.max = maxHp(); P.hp = Math.min(P.hp, P.max); X.seen[id] = 1;
   const st = CH1[story.i];
   if (story.ch2 && st && ['free', 'until', 'goto', 'hub'].includes(st.t)) { story.cpPos = { room: id, x: P.x, y: P.y }; }
   const R = ROOMS[id]; if (!R.foes || !story.ch2) return;
@@ -3005,26 +2998,19 @@ updObjs = function () {
   }
   updObjs0();
 };
-// ----- 同伴：照著凌夜走過的路跟上來（不參戰、不會擋路）-----
-const TRAIL = [], PALS = [{ skin: 'xialin', d: 62, k: {} }, { skin: 'aria', d: 112, k: {} }];
-const partyOn = () => story && story.ch2 && SX().party && !(CH1[story.i] && CH1[story.i].t === 'boss');
-function updPals() {
-  if (!partyOn()) { TRAIL.length = 0; return; }
-  const l = TRAIL[TRAIL.length - 1]; if (!l || Math.hypot(l.x - P.x, l.y - P.y) > 1.2) TRAIL.push({ x: P.x, y: P.y, f: P.face, g: P.ground, w: P.wall });
-  if (TRAIL.length > 400) TRAIL.shift();
-}
-function drawPals() {
-  if (!partyOn() || !TRAIL.length) return;
-  for (const q of PALS.slice(0, SX().party)) {
-    let left = q.d, i = TRAIL.length - 1; while (i > 0 && left > 0) { left -= Math.hypot(TRAIL[i].x - TRAIL[i - 1].x, TRAIL[i].y - TRAIL[i - 1].y); i--; }
-    if (left > 0 && TRAIL.length < 30) continue;                                                      // 剛進房：等凌夜走開再出現
-    while (i > 0 && !TRAIL[i].g && !P.vx && P.ground) i--;                                            // 停下來時不要停在半空
-    const t = TRAIL[i], mv = q.k.i !== i; q.k.m = mv ? T : q.k.m || 0; q.k.i = i; const run = T - q.k.m < .12, a = q.skin === 'aria';
-    if (Math.abs(t.x - P.x) < 12 && Math.abs(t.y - P.y) < 12) continue;
-    const p = !t.g ? pose({ lean: 4, nU: 40, nF: 60, fU: -30, nH: 56, nK: -20, fH: 0, fK: -50, tail: 20 }) : run ? runPose(t.x * .09) : pose({ lean: 0, nU: a ? 20 : 14, nF: a ? 50 : 40, fU: -6, fF: 14, tail: 4 * Math.sin(T * 1.5 + q.d) });
-    shadowAt(t.x, t.y, 12); drawRig(q.skin, t.x, t.y, run ? t.f : P.x < t.x ? -1 : 1, smooth(q.k, p, 26), { claw: false, alpha: enemies.some(e => !e.dead) ? .4 : 1, scale: a ? .88 : .98, rim: a ? '#c8f6ff' : '#d8f4ff' });
-  }
-}
+// ----- 同伴：不在場景裡跟著走，改成左上角的小頭像（2027-01-01，製作人：「跟著我感覺怪怪的」「放到左上角之類的」）-----
+const PALS = ['夏凜', '艾莉亞'], palOn = [0, 0];
+function drawPals() { }                                       // 場景裡不畫；ch3 的掛環接在這個函式後面
+const drawVitals0 = drawVitals;
+drawVitals = function () {
+  drawVitals0(); if (!story || !story.ch2 || !SX().party) return;
+  const r = story.radio[0], u = story.ui, l = u && u.k === 'say' ? u.lines[u.i] : !u && r && r.t >= 0 ? [r.n, r.l] : null;
+  PALS.slice(0, SX().party).forEach((n, i) => {
+    const talk = !!l && l[0] === n; palOn[i] += ((talk ? 1 : 0) - palOn[i]) * .18; const k = palOn[i], x = 18 + i * 23, y = 53;
+    ctx.save(); ctx.globalAlpha = Math.max(.62, P.hudA || 0) * (.8 + .2 * k); ctx.translate(x, y); const z = .62 + .1 * k; ctx.scale(z, z); miniFace(n, talk ? l[1] : '', 0, 0);
+    if (k > .03) { ctx.globalAlpha = k; ctx.strokeStyle = NAMECOL[n] || '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 15.5 + Math.sin(T * 9) * .6, 0, 6.283); ctx.stroke(); } ctx.restore();
+  });
+};
 // ----- 劇情步驟：until（等某件事做完）、give、party、free、end2 -----
 const runStep0 = runStep;
 runStep = function () {
@@ -3040,7 +3026,7 @@ runStep = function () {
 };
 const updStory0 = updStory;
 updStory = function (rdt) {
-  const st = CH1[story.i]; updPals(); moneyT -= rdt; story.ch2 = !!(story.flags && story.flags.ch2);
+  const st = CH1[story.i]; moneyT -= rdt; story.ch2 = !!(story.flags && story.flags.ch2);
   if (st && st.t === 'until') { story.t += rdt; updRadio(rdt); if (story.flags[st.flag]) nextStep(); return; }
   if (st && st.t === 'hub') {
     story.t += rdt; updRadio(rdt); if (flag(st.done)) { nextStep(); return; }
